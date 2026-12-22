@@ -1,0 +1,65 @@
+{
+  "_about": "Example only: copy this file to data/lawyers.json and replace the entries with the platform's real lawyers. These test entries are shown only in admin mode (MIZAN_ADMIN=1), labelled as test data. specialties: civil, commercial, companies, labor, personal_status, real_estate, traffic, criminal, enforcement, arbitration, administrative, or general (offered when no lawyer covers a case's area). available: false hides a lawyer.",
+  "lawyers": [
+    {
+      "id": "example-1",
+      "name": "محامٍ تجريبي (مثال ١)",
+      "license_no": "",
+      "specialties": ["commercial", "companies", "arbitration"],
+      "cities": ["الرياض"],
+      "years_experience": 12,
+      "rating": 4.8,
+      "reviews": 0,
+      "price_from": 300,
+      "languages": ["العربية", "الإنجليزية"],
+      "bio": "نص تجريبي: نزاعات تجارية وعقود توريد وتحكيم.",
+      "booking_url": "",
+      "available": true
+    },
+    {
+      "id": "example-2",
+      "name": "محامية تجريبية (مثال ٢)",
+      "license_no": "",
+      "specialties": ["personal_status", "civil"],
+      "cities": ["جدة", "مكة المكرمة"],
+      "years_experience": 8,
+      "rating": 4.7,
+      "reviews": 0,
+      "price_from": 250,
+      "languages": ["العربية"],
+      "bio": "نص تجريبي: أحوال شخصية وحضانة ونفقة.",
+      "booking_url": "",
+      "available": true
+    },
+    {
+      "id": "example-3",
+      "name": "محامٍ تجريبي (مثال ٣)",
+      "license_no": "",
+      "specialties": ["labor", "administrative"],
+      "cities": ["الدمام", "الخبر"],
+      "years_experience": 10,
+      "rating": 4.6,
+      "reviews": 0,
+      "price_from": 200,
+      "languages": ["العربية"],
+      "bio": "نص تجريبي: قضايا عمالية ومستحقات نهاية الخدمة.",
+      "booking_url": "",
+      "available": true
+    },
+    {
+      "id": "example-4",
+      "name": "محامٍ تجريبي (مثال ٤)",
+      "license_no": "",
+      "specialties": ["general", "civil", "real_estate", "traffic", "enforcement"],
+      "cities": ["الرياض", "بريدة"],
+      "years_experience": 6,
+      "rating": 4.5,
+      "reviews": 0,
+      "price_from": 150,
+      "languages": ["العربية"],
+      "bio": "نص تجريبي: عقود وعقار ومرور وتنفيذ.",
+      "booking_url": "",
+      "available": true
+    }
+  ]
+}

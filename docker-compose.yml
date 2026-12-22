@@ -1,0 +1,39 @@
+# Mizan: the public API (api/) and the engine behind it (engine/).
+#   docker compose up --build        then http://localhost:3000/docs
+# Each service reads its own .env (keys included). The engine is reachable only from the API.
+services:
+  engine:
+    build: ./engine
+    env_file: ./engine/.env
+    environment:
+      MIZAN_HOST: 0.0.0.0
+      PORT: "8000"
+    volumes:
+      - engine-state:/app/state        # Claude usage and daily counts
+      - ./engine/training:/app/training  # lawyers' cases for training
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=5)"]
+      interval: 15s
+      timeout: 6s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    env_file: ./api/.env
+    environment:
+      MIZAN_ENGINE_URL: http://engine:8000
+      HOST: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      engine:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  engine-state:

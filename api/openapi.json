@@ -1,0 +1,2673 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/v1/consultations": {
+      "post": {
+        "description": "Returns the questions to ask (status questions), the paper directly when nothing needs asking (status answered), or an article's text for «ما نص المادة …؟» (status article). Choose the engine with `engine` (the switcher). Add ?stream=1 (or Accept: text/event-stream) to receive server-sent events instead: progress, partial (Claude's paper as it is written), paper, then done (the consultation, as without streaming) or error.",
+        "operationId": "MizanController_create",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stream",
+            "required": false,
+            "in": "query",
+            "description": "Server-sent events (see docs/streaming.md).",
+            "schema": {
+              "enum": [
+                "0",
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConsultationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_request, invalid_engine, invalid_answers, missing_user, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Claude limit reached, engine claude only (daily_budget_reached, user_daily_limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Claude not configured, engine claude only (claude_not_configured); or the engine is down (engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start a consultation from the person's description",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/consultations/{id}": {
+      "get": {
+        "operationId": "MizanController_get",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "c_3f2a9b1c0d4e5f6a7b8c",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired consultation (not_found)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The consultation so far (questions, papers)",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/consultations/{id}/answers": {
+      "post": {
+        "description": "answers: a list in question order, or an object keyed by question index; empty answers mean \"not known\". Returns the paper (status answered), or, when Claude wrote the questions and the case is still unclear, one more shorter round of questions (status questions, round 2). If the paper fails, the questions stay pending: send the same answers again, or with another engine. Add ?stream=1 (or Accept: text/event-stream) to receive server-sent events instead: progress, partial (Claude's paper as it is written), paper, then done (the consultation, as without streaming) or error.",
+        "operationId": "MizanController_answer",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stream",
+            "required": false,
+            "in": "query",
+            "description": "Server-sent events (see docs/streaming.md).",
+            "schema": {
+              "enum": [
+                "0",
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_request, invalid_engine, invalid_answers, missing_user, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired consultation (not_found)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to answer or upgrade (no_pending_questions, nothing_to_upgrade)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Claude limit reached, engine claude only (daily_budget_reached, user_daily_limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude failed, engine claude only (claude_failed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Claude not configured, engine claude only (claude_not_configured); or the engine is down (engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer the pending questions (or skip them)",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/consultations/{id}/messages": {
+      "post": {
+        "description": "Adds a paper answering the follow-up. «ما نص المادة …؟» is answered from the law library (status article). While questions are pending, the text is taken as more details and the paper is written. Add ?stream=1 (or Accept: text/event-stream) to receive server-sent events instead: progress, partial (Claude's paper as it is written), paper, then done (the consultation, as without streaming) or error.",
+        "operationId": "MizanController_message",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stream",
+            "required": false,
+            "in": "query",
+            "description": "Server-sent events (see docs/streaming.md).",
+            "schema": {
+              "enum": [
+                "0",
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_request, invalid_engine, invalid_answers, missing_user, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired consultation (not_found)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Claude limit reached, engine claude only (daily_budget_reached, user_daily_limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude failed, engine claude only (claude_failed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Claude not configured, engine claude only (claude_not_configured); or the engine is down (engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A follow-up question about the same case",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/consultations/{id}/upgrade": {
+      "post": {
+        "description": "Available when the consultation says upgrade_available: true. Paid; counts in the daily limits. Add ?stream=1 (or Accept: text/event-stream) to receive server-sent events instead: progress, partial (Claude's paper as it is written), paper, then done (the consultation, as without streaming) or error.",
+        "operationId": "MizanController_upgrade",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stream",
+            "required": false,
+            "in": "query",
+            "description": "Server-sent events (see docs/streaming.md).",
+            "schema": {
+              "enum": [
+                "0",
+                "1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "accept",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consultation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired consultation (not_found)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to answer or upgrade (no_pending_questions, nothing_to_upgrade)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Claude limit reached, engine claude only (daily_budget_reached, user_daily_limit)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude failed, engine claude only (claude_failed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Claude not configured, engine claude only (claude_not_configured); or the engine is down (engine_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              },
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Claude's full analysis of the case Mizan's engine answered",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/consultations/{id}/paper.html": {
+      "get": {
+        "operationId": "MizanController_paperHtml",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "required": false,
+            "in": "query",
+            "description": "Paper number (1, 2, ...); default: the last.",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/html",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired consultation (not_found)",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A paper as a full HTML page (for a web view or a print/PDF)",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/engines": {
+      "get": {
+        "description": "mizan, auto and claude, each with an Arabic name and description, and whether it can be used now (Claude's daily limits).",
+        "operationId": "MizanController_engines",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The engine switcher's choices for this user",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/lawyers": {
+      "get": {
+        "operationId": "MizanController_lawyers",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "area",
+            "required": false,
+            "in": "query",
+            "description": "Practice area (a paper's `area`).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "administrative",
+                "arbitration",
+                "civil",
+                "commercial",
+                "companies",
+                "criminal",
+                "enforcement",
+                "labor",
+                "personal_status",
+                "real_estate",
+                "traffic"
+              ]
+            }
+          },
+          {
+            "name": "city",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 80,
+              "example": "الرياض",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LawyerList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_request, invalid_engine, invalid_answers, missing_user, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The platform's lawyers for an area and a city",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "operationId": "MizanController_search",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Words to search for.",
+            "schema": {
+              "maxLength": 300,
+              "example": "عيب خفي في سيارة",
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "all",
+              "type": "string",
+              "enum": [
+                "all",
+                "judgments",
+                "articles"
+              ]
+            }
+          },
+          {
+            "name": "k",
+            "required": false,
+            "in": "query",
+            "description": "Results per kind.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 30,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_request, invalid_engine, invalid_answers, missing_user, ...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search the court rulings and the articles of law",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/laws": {
+      "get": {
+        "operationId": "MizanController_laws",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LawList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or wrong API key (unauthorized)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The laws in the library",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/paper.css": {
+      "get": {
+        "operationId": "MizanController_paperCss",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/css",
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The stylesheet for the papers' html (no key needed)",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "operationId": "MizanController_health",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "description": "Your platform's id of the person. Consultations and the daily Claude limit belong to it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The engine cannot be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "This API and the engine behind it (no key needed)",
+        "tags": [
+          "Mizan"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Mizan API",
+    "description": "\nArabic consultations on Saudi law for your platform's users. The person describes the problem; Mizan asks the\nquestions the ruling turns on; they answer; Mizan writes a consultation paper grounded in the official article\ntexts and published court rulings, and suggests lawyers.\n\n**Engines (the switcher)**, chosen per request with `engine`:\n\n- `mizan`: Mizan's own engine. Free.\n- `claude`: Claude's full analysis of the person's facts. Paid; limited per user per day.\n- `auto`: Mizan's engine first; Claude only when Mizan's library does not cover the case. Never fails on\n  Claude's limits: it then answers with Mizan's engine. Each paper's `routing` says which engine wrote it and why.\n\n**Every call** sends the API key (`Authorization: Bearer <key>` or `X-Api-Key`) and `X-User-Id`.\nErrors are always `{\"error\": {\"code\", \"message\"}}`; `message` is Arabic and can be shown to the user.\n\nFull guide: the docs/ folder of the package.\n",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      },
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Key"
+      }
+    },
+    "schemas": {
+      "CreateConsultationDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "The person's description of the problem, in their own words (Arabic).",
+            "maxLength": 4000,
+            "example": "اشتريت سيارة مستعملة من معرض قبل أسبوعين وظهر فيها عيب في القير والمعرض رفض يرجعها"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "auto",
+              "claude"
+            ],
+            "description": "mizan: Mizan's own engine (free). claude: Claude's full analysis (paid, limited per user per day). auto: Mizan's engine first; Claude only when Mizan's library does not cover the case. Default: the engine's MIZAN_DEFAULT_ENGINE (mizan)."
+          }
+        },
+        "required": [
+          "description"
+        ]
+      },
+      "Understood": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ]
+      },
+      "Question": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number",
+            "description": "Send the answer under this index."
+          },
+          "question": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string",
+            "description": "Why it is asked; show it under the question."
+          },
+          "options": {
+            "description": "Answer buttons; empty = free text.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "index",
+          "question",
+          "why",
+          "options"
+        ]
+      },
+      "RoutingSignals": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "nullable": true,
+            "description": "Question-bank topic, if any."
+          },
+          "judgments": {
+            "type": "number",
+            "description": "Close rulings in the library."
+          },
+          "articles": {
+            "type": "number",
+            "description": "Articles attached."
+          },
+          "learned_steps": {
+            "type": "number",
+            "description": "Steps learned from lawyers' papers on the topic."
+          },
+          "library_gaps": {
+            "type": "number",
+            "description": "What the library lacks (law not loaded, no rulings in the area)."
+          },
+          "own_model": {
+            "type": "boolean",
+            "description": "The trained own model wrote the paper."
+          }
+        },
+        "required": [
+          "topic",
+          "judgments",
+          "articles",
+          "learned_steps",
+          "library_gaps",
+          "own_model"
+        ]
+      },
+      "Routing": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "auto",
+              "claude"
+            ],
+            "description": "The engine asked for."
+          },
+          "chosen": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "claude"
+            ],
+            "description": "The engine that wrote the paper."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "upgrade",
+              "covered",
+              "own_model",
+              "not_covered",
+              "same_as_case",
+              "claude_failed",
+              "claude_not_configured",
+              "daily_budget_reached",
+              "user_daily_limit"
+            ],
+            "description": "requested / upgrade: the engine named. covered: auto kept Mizan's paper (the library covers the case). own_model: the trained own model wrote it. not_covered: auto sent it to Claude (see missing). same_as_case: a follow-up, by the engine of the case's paper. claude_failed, claude_not_configured, daily_budget_reached, user_daily_limit: auto wanted Claude but gave Mizan's paper."
+          },
+          "missing": {
+            "type": "array",
+            "description": "auto only: the coverage rules the case failed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "no_topic",
+                "few_judgments",
+                "few_articles",
+                "few_learned_steps",
+                "library_gap"
+              ]
+            }
+          },
+          "signals": {
+            "nullable": true,
+            "description": "auto only: what the library holds for the case.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoutingSignals"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "chosen",
+          "reason",
+          "missing",
+          "signals"
+        ]
+      },
+      "Assessment": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "strong",
+              "conditional",
+              "weak",
+              "unclear",
+              "none"
+            ],
+            "description": "The person's position. none: no assessment (Mizan's library paper never assesses)."
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "reason"
+        ]
+      },
+      "ReportArticle": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "type": "string",
+            "example": "نظام المعاملات المدنية"
+          },
+          "number": {
+            "type": "number",
+            "example": 338
+          },
+          "quote": {
+            "type": "string",
+            "description": "The words quoted from the article."
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "corrected",
+              "unverified",
+              "general"
+            ],
+            "description": "Citation check against the official text. ok: the quote matches. corrected: the quote is from another article of the same law and the number was fixed (corrected_from = the number written). unverified: matches no article (show a warning). general: no text attached."
+          },
+          "corrected_from": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "law",
+          "number"
+        ]
+      },
+      "LawPoint": {
+        "type": "object",
+        "properties": {
+          "explain": {
+            "type": "string"
+          },
+          "articles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportArticle"
+            }
+          },
+          "general_knowledge": {
+            "type": "boolean",
+            "description": "true: general legal knowledge, no article attached."
+          }
+        },
+        "required": [
+          "explain",
+          "articles",
+          "general_knowledge"
+        ]
+      },
+      "CourtPoint": {
+        "type": "object",
+        "properties": {
+          "explain": {
+            "type": "string"
+          },
+          "judgments": {
+            "description": "Reference numbers of the rulings (sources.judgments[].ref).",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "for",
+              "partly",
+              "against",
+              "not_heard",
+              "settled",
+              ""
+            ],
+            "description": "Mizan's paper only: how the ruling ended (learned from the judgments)."
+          }
+        },
+        "required": [
+          "explain",
+          "judgments"
+        ]
+      },
+      "Calculation": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "method",
+          "result"
+        ]
+      },
+      "UnknownFact": {
+        "type": "object",
+        "properties": {
+          "fact": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string",
+            "description": "What changes depending on that fact."
+          }
+        },
+        "required": [
+          "fact",
+          "effect"
+        ]
+      },
+      "Step": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "deadline": {
+            "type": "string",
+            "description": "Empty when none."
+          }
+        },
+        "required": [
+          "action",
+          "detail",
+          "deadline"
+        ]
+      },
+      "LawRef": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "law",
+          "number"
+        ]
+      },
+      "Fact": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "description": "Empty: not known."
+          },
+          "source": {
+            "type": "string",
+            "description": "وصفك (from the description), إجابتك (answered), or empty."
+          },
+          "why": {
+            "type": "string"
+          },
+          "articles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LawRef"
+            }
+          }
+        },
+        "required": [
+          "question",
+          "answer",
+          "source",
+          "why",
+          "articles"
+        ]
+      },
+      "Deadline": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "clause": {
+            "type": "string",
+            "description": "The clause of the article that sets the time limit."
+          }
+        },
+        "required": [
+          "law",
+          "number",
+          "clause"
+        ]
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "assessment": {
+            "$ref": "#/components/schemas/Assessment"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "law": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LawPoint"
+            }
+          },
+          "courts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourtPoint"
+            }
+          },
+          "calculations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Calculation"
+            }
+          },
+          "unknowns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnknownFact"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            }
+          },
+          "strengths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "weaknesses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lawyer": {
+            "type": "string",
+            "description": "When and why to see a lawyer."
+          },
+          "facts": {
+            "description": "Mizan's paper only: what the ruling turns on.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            }
+          },
+          "deadlines": {
+            "description": "Mizan's paper only: time limits.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deadline"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "assessment",
+          "summary",
+          "law",
+          "courts",
+          "calculations",
+          "unknowns",
+          "steps",
+          "strengths",
+          "weaknesses",
+          "documents",
+          "lawyer"
+        ]
+      },
+      "SourceArticle": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "law_status": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "description": "The official text."
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "laws.moj.gov.sa"
+          },
+          "why": {
+            "type": "string",
+            "enum": [
+              "bank",
+              "question",
+              "judgment",
+              "search",
+              "procedure",
+              "learned"
+            ],
+            "description": "Why it is attached: the topic's articles, named in the question, cited by a ruling, found by search, procedure of the area, or learned from lawyers' papers."
+          }
+        },
+        "required": [
+          "law",
+          "number",
+          "text",
+          "why"
+        ]
+      },
+      "SourceJudgment": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "number",
+            "description": "The number the paper uses for it, e.g. [1]."
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "court": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "date_hijri": {
+            "type": "string",
+            "nullable": true
+          },
+          "citation": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          },
+          "outcome": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "for",
+              "partly",
+              "against",
+              "not_heard",
+              "settled"
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "id",
+          "title"
+        ]
+      },
+      "Sources": {
+        "type": "object",
+        "properties": {
+          "articles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceArticle"
+            }
+          },
+          "judgments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceJudgment"
+            }
+          }
+        },
+        "required": [
+          "articles",
+          "judgments"
+        ]
+      },
+      "Lawyer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "license_no": {
+            "type": "string"
+          },
+          "specialties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "years_experience": {
+            "type": "number"
+          },
+          "rating": {
+            "type": "number"
+          },
+          "reviews": {
+            "type": "number"
+          },
+          "price_from": {
+            "type": "number"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bio": {
+            "type": "string"
+          },
+          "booking_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "Paper": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "number",
+            "description": "1, 2, ... in the consultation."
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "case",
+              "follow_up",
+              "upgrade"
+            ]
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "claude"
+            ],
+            "description": "The engine that wrote it."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "library",
+              "own_model",
+              "claude"
+            ],
+            "description": "library: Mizan's library paper. own_model: Mizan's trained model. claude: Claude's analysis."
+          },
+          "routing": {
+            "$ref": "#/components/schemas/Routing"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          },
+          "html": {
+            "type": "string",
+            "description": "The paper as RTL HTML, ready to show (style: GET /v1/paper.css)."
+          },
+          "lawyers_html": {
+            "type": "string",
+            "description": "The suggested lawyers as HTML cards (empty when none)."
+          },
+          "sources": {
+            "$ref": "#/components/schemas/Sources"
+          },
+          "lawyers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lawyer"
+            }
+          },
+          "lawyers_are_examples": {
+            "type": "boolean",
+            "description": "true until the platform adds its real lawyers (data/lawyers.json)."
+          },
+          "topic": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string",
+            "example": "civil"
+          },
+          "area_label": {
+            "type": "string",
+            "example": "القضايا المدنية"
+          },
+          "city": {
+            "type": "string"
+          },
+          "notes": {
+            "description": "What the library lacks for this case; show under the paper.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cost_usd": {
+            "type": "number",
+            "description": "What this paper cost in Claude usage (0 for Mizan's engine)."
+          },
+          "created": {
+            "type": "string",
+            "example": "2026-12-22T11:29:00"
+          }
+        },
+        "required": [
+          "n",
+          "purpose",
+          "engine",
+          "kind",
+          "routing",
+          "report",
+          "html",
+          "lawyers_html",
+          "sources",
+          "lawyers",
+          "lawyers_are_examples",
+          "topic",
+          "area",
+          "area_label",
+          "city",
+          "notes",
+          "cost_usd",
+          "created"
+        ]
+      },
+      "ArticleLookupItem": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "law",
+          "number",
+          "text"
+        ]
+      },
+      "ArticleLookup": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The answer, as Markdown."
+          },
+          "articles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArticleLookupItem"
+            }
+          }
+        },
+        "required": [
+          "text",
+          "articles"
+        ]
+      },
+      "ClaudeState": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "This user can get a Claude paper now."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "claude_not_configured",
+              "daily_budget_reached",
+              "user_daily_limit"
+            ]
+          },
+          "remaining_today": {
+            "type": "number",
+            "description": "Claude papers left for this user today."
+          }
+        },
+        "required": [
+          "available",
+          "reason",
+          "remaining_today"
+        ]
+      },
+      "Consultation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "c_3f2a9b1c0d4e5f6a7b8c"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "auto",
+              "claude"
+            ],
+            "description": "The engine asked for at the start."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "questions",
+              "answered",
+              "article"
+            ],
+            "description": "questions: show `questions` and send the answers. answered: show the last paper. article: show `article`."
+          },
+          "created": {
+            "type": "string"
+          },
+          "round": {
+            "type": "number",
+            "nullable": true,
+            "description": "1 = first questions, 2+ = follow-up questions."
+          },
+          "question_source": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "bank",
+              "claude",
+              "standard"
+            ],
+            "description": "bank: Mizan's question bank (free). claude: written by Claude. standard: general questions."
+          },
+          "topic": {
+            "type": "string"
+          },
+          "understood": {
+            "description": "Facts taken from the description (not asked again).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Understood"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            }
+          },
+          "papers": {
+            "description": "Every paper so far; the last is the current one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Paper"
+            }
+          },
+          "article": {
+            "nullable": true,
+            "description": "Answer to «ما نص المادة …؟».",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ArticleLookup"
+              }
+            ]
+          },
+          "upgrade_available": {
+            "type": "boolean",
+            "description": "Offer Claude's analysis of the case Mizan's engine answered (POST …/upgrade)."
+          },
+          "claude": {
+            "$ref": "#/components/schemas/ClaudeState"
+          }
+        },
+        "required": [
+          "id",
+          "engine",
+          "status",
+          "created",
+          "round",
+          "question_source",
+          "topic",
+          "understood",
+          "questions",
+          "papers",
+          "article",
+          "upgrade_available",
+          "claude"
+        ]
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "invalid_engine",
+            "description": "Stable error code: branch on it."
+          },
+          "message": {
+            "type": "string",
+            "example": "المحرك يجب أن يكون mizan أو claude أو auto.",
+            "description": "Arabic; can be shown to the user."
+          },
+          "status": {
+            "type": "number",
+            "description": "Streams only: the HTTP status the error would have had."
+          },
+          "details": {
+            "description": "Validation problems, in English, for developers.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "AnswerDto": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "A list in question order, or an object keyed by question index. An empty answer means \"not known\". Questions left out are taken as not known.",
+            "example": [
+              "نعم",
+              "قبل أسبوعين",
+              ""
+            ]
+          },
+          "extra": {
+            "type": "string",
+            "description": "Anything else the person wants to add.",
+            "maxLength": 4000
+          },
+          "city": {
+            "type": "string",
+            "description": "The person's city (helps suggest a lawyer).",
+            "maxLength": 80,
+            "example": "جدة"
+          },
+          "skip": {
+            "type": "boolean",
+            "description": "true: skip the questions and write the paper with what is known."
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "auto",
+              "claude"
+            ],
+            "description": "Switch engine for this paper (default: the consultation's). mizan: Mizan's own engine (free). claude: Claude's full analysis (paid, limited per user per day). auto: Mizan's engine first; Claude only when Mizan's library does not cover the case."
+          }
+        }
+      },
+      "MessageDto": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "A follow-up question about the same case. While questions are pending, it is taken as more details.",
+            "maxLength": 4000,
+            "example": "وهل يحق لي طلب تعويض عن مدة التعطل؟"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "auto",
+              "claude"
+            ],
+            "description": "Switch engine for this answer. mizan: Mizan's own engine (free). claude: Claude's full analysis (paid, limited per user per day). auto: Mizan's engine first; Claude only when Mizan's library does not cover the case."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "AutoRules": {
+        "type": "object",
+        "properties": {
+          "require_topic": {
+            "type": "boolean"
+          },
+          "min_judgments": {
+            "type": "number"
+          },
+          "min_articles": {
+            "type": "number"
+          },
+          "min_learned_steps": {
+            "type": "number"
+          },
+          "allow_library_gaps": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "require_topic",
+          "min_judgments",
+          "min_articles",
+          "min_learned_steps",
+          "allow_library_gaps"
+        ]
+      },
+      "EngineChoice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "auto",
+              "claude"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Arabic label for the switcher."
+          },
+          "description": {
+            "type": "string",
+            "description": "Arabic, one sentence."
+          },
+          "cost": {
+            "type": "string",
+            "enum": [
+              "free",
+              "free_or_paid",
+              "paid"
+            ]
+          },
+          "default": {
+            "type": "boolean",
+            "description": "Used when a request names no engine."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "Can be chosen now by this user."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "remaining_today": {
+            "type": "number",
+            "description": "claude only: Claude papers left for this user today."
+          },
+          "uses_claude": {
+            "type": "boolean",
+            "description": "auto only: false = auto answers with Mizan's engine only for now."
+          },
+          "rules": {
+            "description": "auto only: the coverage rules (engine settings MIZAN_AUTO_*).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AutoRules"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "cost",
+          "default",
+          "available",
+          "reason"
+        ]
+      },
+      "EngineList": {
+        "type": "object",
+        "properties": {
+          "default": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "auto",
+              "claude"
+            ]
+          },
+          "engines": {
+            "description": "In switcher order: mizan, auto, claude.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EngineChoice"
+            }
+          }
+        },
+        "required": [
+          "default",
+          "engines"
+        ]
+      },
+      "LawyerList": {
+        "type": "object",
+        "properties": {
+          "lawyers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lawyer"
+            }
+          },
+          "examples": {
+            "type": "boolean",
+            "description": "true: example lawyers (the real list is not loaded yet)."
+          }
+        },
+        "required": [
+          "lawyers",
+          "examples"
+        ]
+      },
+      "SearchJudgment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "court": {
+            "type": "string",
+            "nullable": true
+          },
+          "date_hijri": {
+            "type": "string",
+            "nullable": true
+          },
+          "citation": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          },
+          "score": {
+            "type": "number"
+          },
+          "outcome": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "score"
+        ]
+      },
+      "SearchArticle": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "law",
+          "number",
+          "text",
+          "score"
+        ]
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "judgments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchJudgment"
+            }
+          },
+          "articles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchArticle"
+            }
+          }
+        }
+      },
+      "LawSummary": {
+        "type": "object",
+        "properties": {
+          "law": {
+            "type": "string"
+          },
+          "articles": {
+            "type": "number",
+            "description": "Articles in the library."
+          },
+          "repealed_note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "law",
+          "articles",
+          "repealed_note"
+        ]
+      },
+      "LawList": {
+        "type": "object",
+        "properties": {
+          "laws": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LawSummary"
+            }
+          }
+        },
+        "required": [
+          "laws"
+        ]
+      },
+      "ApiInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "mizan-api"
+          },
+          "version": {
+            "type": "string",
+            "example": "1.0.0"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ]
+      },
+      "EngineHealth": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "engines": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "mizan, claude and auto: available, model, rules."
+          },
+          "default_engine": {
+            "type": "string",
+            "enum": [
+              "mizan",
+              "auto",
+              "claude"
+            ]
+          },
+          "library": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "laws": 7,
+              "articles": 1644,
+              "judgments": 119,
+              "topics": 22
+            }
+          },
+          "lawyers": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "count": 6,
+              "examples": true
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "engines",
+          "default_engine",
+          "library",
+          "lawyers"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "false when the engine cannot be reached (status 503)."
+          },
+          "api": {
+            "$ref": "#/components/schemas/ApiInfo"
+          },
+          "engine": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EngineHealth"
+              }
+            ]
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "ok",
+          "api",
+          "engine"
+        ]
+      }
+    }
+  }
+}

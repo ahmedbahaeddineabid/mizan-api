@@ -1,0 +1,17 @@
+{
+ "trained_at": "2026-12-22T16:07:08",
+ "judgments": 1736,
+ "outcomes": {
+  "not_heard": 8,
+  "against": 401,
+  "for": 858,
+  "partly": 87,
+  "settled": 9,
+  "unclear": 373
+ },
+ "lawyer_cases": 0,
+ "skipped_lines": [],
+ "unverified_citations": 0,
+ "topics": {},
+ "min_support": 2
+}

@@ -1,0 +1,13 @@
+# keys: never commit
+.env
+**/.env
+# build output and caches
+node_modules/
+dist/
+dist-test/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+# runtime data
+engine/state/
+engine/training/*.jsonl
